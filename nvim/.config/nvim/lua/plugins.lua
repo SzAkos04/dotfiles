@@ -24,7 +24,6 @@ require("lazy").setup({
 		},
 		config = function()
 			require("mason").setup()
-			require("mason-lspconfig").setup()
 
 			vim.diagnostic.config({
 				underline = true,
@@ -73,15 +72,12 @@ require("lazy").setup({
 			local capabilities = require("blink.cmp").get_lsp_capabilities()
 
 			local servers = {
-				"asm_lsp",
-				"bashls",
 				"clangd",
 				"lua_ls",
 				"pylsp",
-				"rust_analyzer",
-				"ts_ls",
 				"zls",
 			}
+			require("mason-lspconfig").setup({ ensure_installed = servers })
 
 			for _, server in ipairs(servers) do
 				local opts = { capabilities = capabilities }
@@ -109,7 +105,7 @@ require("lazy").setup({
 			end
 
 			vim.api.nvim_create_autocmd("FileType", {
-				pattern = { "c", "cpp", "lua", "python", "rust", "bash", "javascript", "typescript" },
+				pattern = { "c", "cpp", "lua", "python" },
 				callback = function(args)
 					local lang = vim.treesitter.language.get_lang(vim.bo[args.buf].filetype)
 						or vim.bo[args.buf].filetype
@@ -135,8 +131,6 @@ require("lazy").setup({
 		version = "*",
 		dependencies = {
 			"rafamadriz/friendly-snippets",
-			"saghen/blink.compat",
-			"hrsh7th/cmp-calc",
 		},
 		opts = {
 			keymap = {
@@ -175,7 +169,6 @@ require("lazy").setup({
 										Path = "Path",
 										Snippets = "Snip",
 										Buffer = "Buf",
-										Calc = "Calc",
 									}
 									return short[ctx.source_name] or ctx.source_name:sub(1, 4)
 								end,
@@ -188,10 +181,7 @@ require("lazy").setup({
 			signature = { enabled = true },
 			cmdline = { enabled = true },
 			sources = {
-				default = { "lsp", "path", "snippets", "buffer", "calc" },
-				providers = {
-					calc = { name = "calc", module = "blink.compat.source" },
-				},
+				default = { "lsp", "path", "snippets", "buffer" },
 			},
 		},
 		-- CHANGED: config function, ami az opts.setup UTÁN explicit
@@ -492,19 +482,9 @@ require("lazy").setup({
 			"windwp/nvim-ts-autotag",
 			"andymass/vim-matchup",
 		},
-		opts = {
-			ensure_installed = { "lua", "c", "cpp" },
-			sync_install = false,
-			auto_install = true,
-			highlight = {
-				enable = true,
-				additional_vim_regex_highlighting = false,
-			},
-			indent = { enable = false },
-			incremental_selection = { enable = false },
-		},
-		config = function(_, opts)
-			require("nvim-treesitter.config").setup(opts)
+		-- highlighting itself is started by the FileType autocmd in the LSP section
+		config = function()
+			require("nvim-treesitter").install({ "lua", "c", "cpp", "python" }) -- no-op if present
 			pcall(function()
 				require("nvim-ts-autotag").setup()
 				vim.g.matchup_matchparen_offscreen = { method = "popup" }
@@ -525,7 +505,12 @@ require("lazy").setup({
 					clang_format = {
 						inherit = false,
 						command = "clang-format",
-						args = { "-style={BasedOnStyle: llvm, IndentWidth: 4}", "-i", "$FILENAME" },
+						-- a project's own .clang-format wins; otherwise LLVM with 4 spaces
+						args = function(_, ctx)
+							local style = vim.fs.root(ctx.dirname, { ".clang-format", "_clang-format" }) and "file"
+								or "{BasedOnStyle: llvm, IndentWidth: 4}"
+							return { "-style=" .. style, "-i", "$FILENAME" }
+						end,
 						stdin = false,
 					},
 					findent = {
@@ -538,13 +523,9 @@ require("lazy").setup({
 				formatters_by_ft = {
 					c = { "clang_format" },
 					cpp = { "clang_format" },
-					asm = { "asmfmt" },
-					go = { "gofmt" },
-					javascript = { "prettier" },
 					lua = { "stylua" },
 					python = { "black" },
-					rust = { "rustfmt" },
-					fortran = { "findent" },
+					zig = { "zigfmt" },
 				},
 			})
 		end,
@@ -554,16 +535,9 @@ require("lazy").setup({
 		event = "BufReadPost",
 		opts = {},
 	},
-	{ "ThePrimeagen/vim-be-good", cmd = "VimBeGood" },
-	-- CHANGED: eagle.nvim törölve (redundáns a saját CursorMoved diagnosztika-floattal)
 	{ "Wansmer/binary-swap.nvim" },
 	{ "famiu/bufdelete.nvim" },
 	{ "wakatime/vim-wakatime", lazy = false },
-	{
-		"Saecki/crates.nvim",
-		ft = { "toml" },
-		opts = {},
-	},
 }, {
 	ui = {
 		icons = {

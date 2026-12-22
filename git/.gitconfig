@@ -5,3 +5,13 @@
 	email = arisenwall1124@gmail.com
 [init]
 	defaultBranch = main
+[alias]
+	tree = !eza --tree -A --icons=always --git-ignore
+[push]
+	autoSetupRemote = true
+[fetch]
+	prune = true
+[rerere]
+	enabled = true
+[merge]
+	conflictStyle = zdiff3

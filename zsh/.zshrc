@@ -162,7 +162,7 @@ zstyle ':completion:*:approximate:*' max-errors 2 numeric
 # Kill: show processes with colors
 zstyle ':completion:*:*:kill:*:processes' \
   list-colors '=(#b) #([0-9]#)*=0=01;31'
-zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,cmd'
+zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,command'
 
 # fzf-tab: use fzf for tab completion previews
 zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
@@ -192,9 +192,8 @@ bindkey '^[[B' history-substring-search-down
 bindkey '^P'   history-substring-search-up
 bindkey '^N'   history-substring-search-down
 
-# Accept autosuggestion with Ctrl+Space or Right arrow
+# Accept autosuggestion with Ctrl+Space (Right arrow at end of line does it by default)
 bindkey '^ '   autosuggest-accept
-bindkey '^[[C' autosuggest-accept
 
 # Edit current command in $EDITOR (Ctrl+X Ctrl+E)
 autoload -Uz edit-command-line
@@ -231,7 +230,7 @@ export PAGER=less
 export LESS='-R --use-color -Dd+r$Du+b'
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 
-export PATH="$HOME/.cargo/bin:$HOME/Documents/cinit/build:$HOME/.local/bin:$PATH"
+export PATH="$HOME/.cargo/bin:$HOME/Projects/cinit/build/release:$HOME/.local/bin:$PATH"
 
 # fzf — fuzzy finder defaults
 export FZF_DEFAULT_OPTS='
@@ -248,7 +247,8 @@ export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
 
-[ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+# Key bindings: Ctrl-R history, Ctrl-T files, Alt-C directories
+command -v fzf &>/dev/null && source <(fzf --zsh)
 
 
 # ============================================================
@@ -354,28 +354,20 @@ function fe() {
   file=$(fzf --preview 'bat --color=always {}') && ${EDITOR:-nvim} "$file"
 }
 
-# Fuzzy kill a process
+# Fuzzy kill a process (graceful by default; `fkill 9` to force)
 function fkill() {
   local pid
   pid=$(ps -u $USER -o pid,command | tail -n +2 | fzf | awk '{print $1}')
-  [ -n "$pid" ] && kill -${1:-9} "$pid"
+  [ -n "$pid" ] && kill -${1:-TERM} "$pid"
 }
 
-# Quick git log with fzf and preview
+# Quick git log with fzf and preview (replaces the OMZ git plugin's alias)
+unalias glog 2>/dev/null
 function glog() {
   git log --oneline --color | fzf \
     --ansi \
     --preview 'git show --stat --color {1}' \
     --bind 'enter:execute(git show {1} | bat --color=always | less -R)'
-}
-
-# Rename files in current dir using vidir (moreutils)
-function vidir() {
-  if command -v vidir &>/dev/null; then
-    command vidir .
-  else
-    echo "vidir not found — install moreutils: brew install moreutils"
-  fi
 }
 
 
@@ -421,9 +413,16 @@ fi
 
 
 # ============================================================
-# TMUX — auto-attach or create session named 'main'
+# TMUX — first window attaches to 'main'; extra windows get their own
+# throwaway session (destroyed when the window closes)
 # ============================================================
-[ -z "$TMUX" ] && exec tmux new-session -A -s main
+if [ -z "$TMUX" ]; then
+  if [ -z "$(tmux list-clients -t main 2>/dev/null)" ]; then
+    exec tmux new-session -A -s main
+  else
+    exec tmux new-session \; set-option destroy-unattached on
+  fi
+fi
 
 # ============================================================
 # FASTFETCH — System Information (Runs on startup)
@@ -432,3 +431,7 @@ if command -v fastfetch &>/dev/null; then
   fastfetch
   echo ""
 fi
+
+# Reset leaked terminal modes (mouse reporting, app cursor keys) before each prompt
+_reset_term_modes() { printf '\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e[?1015l\e[?1l\e>' }
+precmd_functions+=(_reset_term_modes)
