@@ -56,15 +56,10 @@ require("lazy").setup({
 				},
 			})
 
-			local diag_float_timer = nil
-			vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
+			-- fires after 'updatetime' ms without cursor movement (settings.lua)
+			vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
 				callback = function()
-					if diag_float_timer then
-						diag_float_timer:stop()
-					end
-					diag_float_timer = vim.defer_fn(function()
-						vim.diagnostic.open_float(nil, { focus = false, scope = "cursor" })
-					end, 300)
+					vim.diagnostic.open_float(nil, { focus = false, scope = "cursor" })
 				end,
 			})
 
@@ -86,9 +81,6 @@ require("lazy").setup({
 					opts = vim.tbl_deep_extend("force", opts, conf_opts)
 				end
 
-				if opts.root_dir ~= nil then
-					opts.root_dir = nil
-				end
 				if opts.root_markers == nil then
 					opts.root_markers = {
 						"compile_commands.json",
@@ -105,7 +97,7 @@ require("lazy").setup({
 			end
 
 			vim.api.nvim_create_autocmd("FileType", {
-				pattern = { "c", "cpp", "lua", "python" },
+				pattern = { "c", "cpp", "lua", "python", "zig" },
 				callback = function(args)
 					local lang = vim.treesitter.language.get_lang(vim.bo[args.buf].filetype)
 						or vim.bo[args.buf].filetype
@@ -484,7 +476,7 @@ require("lazy").setup({
 		},
 		-- highlighting itself is started by the FileType autocmd in the LSP section
 		config = function()
-			require("nvim-treesitter").install({ "lua", "c", "cpp", "python" }) -- no-op if present
+			require("nvim-treesitter").install({ "lua", "c", "cpp", "python", "zig" }) -- no-op if present
 			pcall(function()
 				require("nvim-ts-autotag").setup()
 				vim.g.matchup_matchparen_offscreen = { method = "popup" }
@@ -513,12 +505,6 @@ require("lazy").setup({
 						end,
 						stdin = false,
 					},
-					findent = {
-						inherit = false,
-						command = "wfindent",
-						args = { "-i4", "$FILENAME" },
-						stdin = false,
-					},
 				},
 				formatters_by_ft = {
 					c = { "clang_format" },
@@ -537,6 +523,7 @@ require("lazy").setup({
 	},
 	{ "Wansmer/binary-swap.nvim" },
 	{ "famiu/bufdelete.nvim" },
+	{ "christoomey/vim-tmux-navigator" }, -- Ctrl-h/j/k/l across splits and tmux panes
 	{ "wakatime/vim-wakatime", lazy = false },
 }, {
 	ui = {

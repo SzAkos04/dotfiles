@@ -5,6 +5,21 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 
 
 # ============================================================
+# TMUX — first window attaches to 'main'; extra windows get their own
+# throwaway session (destroyed when the window closes).
+# Runs early so the rest of this file only loads once, inside tmux. Skipped
+# without a real terminal, so editors and scripts can run `zsh -ic ...`.
+# ============================================================
+if [[ -z "$TMUX" && -t 0 && -t 1 ]] && command -v tmux &>/dev/null; then
+  if [ -z "$(tmux list-clients -t main 2>/dev/null)" ]; then
+    exec tmux new-session -A -s main
+  else
+    exec tmux new-session \; set-option destroy-unattached on
+  fi
+fi
+
+
+# ============================================================
 # BOOTSTRAP: Install zinit (plugin manager) if not present
 # ============================================================
 ZINIT_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}/zinit/zinit.git"
@@ -98,7 +113,7 @@ zinit light zsh-users/zsh-syntax-highlighting
 
 # ============================================================
 # PROMPT — Starship (cross-shell, very fast, feature-rich)
-# Install: curl -sS https://starship.rs/install.sh | sh
+# Installed via the Brewfile
 # Falls back to adam1 if starship isn't installed
 # ============================================================
 if command -v starship &>/dev/null; then
@@ -128,9 +143,11 @@ setopt EXTENDED_HISTORY       # Save timestamp + duration
 # COMPLETION SYSTEM (cache-elt compinit — csak naponta 1x fut a teljes
 # fájl-átvizsgálás, egyébként -C flag-gel gyors induláshoz)
 # ============================================================
+setopt EXTENDED_GLOB   # must be set before the (#q...) age check below
 autoload -Uz compinit
 if [[ -n ${ZDOTDIR:-$HOME}/.zcompdump(#qN.mh+24) ]]; then
   compinit
+  touch ${ZDOTDIR:-$HOME}/.zcompdump   # compinit leaves an unchanged dump's date alone
 else
   compinit -C
 fi
@@ -215,7 +232,6 @@ setopt PUSHD_SILENT         # Don't print the dir stack
 setopt CORRECT              # Suggest corrections for typos
 setopt CDABLE_VARS          # cd to a var that holds a path
 setopt GLOB_DOTS            # Include dotfiles in globbing
-setopt EXTENDED_GLOB        # Extended glob patterns (**, *(.), etc.)
 setopt NO_BEEP              # No terminal bell ever
 setopt MULTIOS              # Allow multiple redirections
 setopt INTERACTIVE_COMMENTS # Allow # comments in interactive shell
@@ -281,7 +297,6 @@ alias free="vm_stat"
 alias mkdir="mkdir -pv"
 
 alias so="exec zsh"             # Reload shell (clean — replaces process)
-alias reload="source ~/.zshrc"  # Reload in-place (keeps current state)
 alias zshrc="${EDITOR} ~/.zshrc"
 
 # Safety nets
@@ -337,15 +352,6 @@ function extract() {
     *.tar)      tar xf "$1"          ;;
     *)          echo "'$1' cannot be extracted via extract()" ;;
   esac
-}
-
-# zoxide-powered fuzzy cd into frecent directories
-function fcd() {
-  if command -v zoxide &>/dev/null; then
-    local dir
-    dir=$(zoxide query -l | fzf --preview 'eza --tree --level=2 --color=always {}' --preview-window=right:50%) \
-      && cd "$dir"
-  fi
 }
 
 # Fuzzy-search and open file in editor
@@ -413,21 +419,10 @@ fi
 
 
 # ============================================================
-# TMUX — first window attaches to 'main'; extra windows get their own
-# throwaway session (destroyed when the window closes)
+# FASTFETCH — System Information (first pane of a tmux session only)
 # ============================================================
-if [ -z "$TMUX" ]; then
-  if [ -z "$(tmux list-clients -t main 2>/dev/null)" ]; then
-    exec tmux new-session -A -s main
-  else
-    exec tmux new-session \; set-option destroy-unattached on
-  fi
-fi
-
-# ============================================================
-# FASTFETCH — System Information (Runs on startup)
-# ============================================================
-if command -v fastfetch &>/dev/null; then
+if [[ -n "$TMUX_PANE" && -t 1 ]] && command -v fastfetch &>/dev/null \
+  && [[ "$(tmux display-message -p -t "$TMUX_PANE" '#{session_windows}:#{window_panes}' 2>/dev/null)" == 1:1 ]]; then
   fastfetch
   echo ""
 fi
