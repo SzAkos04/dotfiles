@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Set up a new Mac: Homebrew, packages, symlinks, tmux plugins. Safe to re-run.
-#   git clone https://github.com/szakos04/dotfiles.git ~/.dotfiles && ~/.dotfiles/install.sh
+#   git clone https://github.com/SzAkos04/dotfiles.git ~/.dotfiles && ~/.dotfiles/install.sh
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 

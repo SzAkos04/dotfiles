@@ -327,9 +327,11 @@ alias copy-last='fc -ln -1 | pbcopy 2>/dev/null || fc -ln -1 | xclip -sel clip'
 # FUNCTIONS
 # ============================================================
 
-# cd then ls
+# cd then ls (only in a real terminal; eza can hang without one)
 function cd() {
-  builtin cd "$@" && ls
+  builtin cd "$@" || return
+  [[ -t 0 && -t 1 ]] && ls
+  return 0
 }
 
 # Make a dir and cd into it
